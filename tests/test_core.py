@@ -22,6 +22,26 @@ class TestCore(unittest.TestCase):
             )
             self.assertEqual(render_prompt(path, {"name": "World"}), "Hello World!")
 
+    def test_render_missing_variable(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "example.md"
+            path.write_text(
+                "---\ntitle: Example\ndescription: Test\ntags: ai\n---\nHello {{name}}!",
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                render_prompt(path, {})
+
+    def test_validate_missing_fields(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "bad.md"
+            path.write_text("Hello world", encoding="utf-8")
+            ok, errors = validate_prompt(path)
+            self.assertFalse(ok)
+            self.assertTrue(any("title" in error for error in errors))
+            self.assertTrue(any("description" in error for error in errors))
+            self.assertTrue(any("tags" in error for error in errors))
+
     def test_search_by_tag(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "example.md"
@@ -32,8 +52,9 @@ class TestCore(unittest.TestCase):
     def test_search_by_keyword(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "example.md"
-            create_prompt(path, "Example", "ai,video")
+            create_prompt(path, "Cooking Video", "ai,video")
             self.assertEqual(len(search_prompts(Path(d), keyword="cooking")), 1)
+            self.assertEqual(len(search_prompts(Path(d), keyword="travel")), 0)
 
     def test_parse_without_front_matter(self):
         with tempfile.TemporaryDirectory() as d:
